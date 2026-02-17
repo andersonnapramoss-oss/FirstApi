@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Histórico de Transportes</title>
+    <style>
+        body { font-family: sans-serif; background: #f8f9fa; padding: 20px; }
+        table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background: #343a40; color: white; }
+        .status-concluido { color: #28a745; font-weight: bold; }
+        .status-cancelado { color: #dc3545; font-weight: bold; }
+        .btn-voltar { display: inline-block; margin-bottom: 20px; padding: 10px; background: #6c757d; color: white; text-decoration: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <a href="painel.html" class="btn-voltar">⬅ Voltar para o Painel</a>
+    <h2>📜 Histórico de Atividades Realizadas</h2>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Paciente</th>
+                <th>De -> Para</th>
+                <th>Realizado por</th>
+                <th>Status</th>
+                <th>Observações</th>
+            </tr>
+        </thead>
+        <tbody id="tabela-historico">
+            </tbody>
+    </table>
+
+    <script>
+        async function carregarHistorico() {
+            // Aqui ele chama a rota que criamos no server.js
+            const resposta = await fetch('/api/historico');
+            const dados = await resposta.json();
+            const tabela = document.getElementById('tabela-historico');
+            
+            tabela.innerHTML = ''; // Limpa antes de carregar
+
+            dados.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.id}</td>
+                    <td>${item.paciente}</td>
+                    <td>${item.setor} ➔ ${item.destino}</td>
+                    <td>${item.atendentes || '---'}</td>
+                    <td class="status-${item.status.toLowerCase()}">${item.status}</td>
+                    <td>${item.motivo_cancelado || '-'}</td>
+                `;
+                tabela.appendChild(tr);
+            });
+        }
+
+        // Carrega os dados assim que a página abrir
+        carregarHistorico();
+    </script>
+</body>
+</html>

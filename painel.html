@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Central de Chamadas - Maqueiros</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+            --accent: #3b82f6;
+            --yellow: #eab308;
+            --green: #10b981;
+            --red: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--card-bg);
+            margin-bottom: 30px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 8px solid var(--yellow);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .card.andamento { border-left-color: var(--accent); }
+
+        .card h3 { margin: 0 0 10px 0; color: var(--text); font-size: 22px; }
+        .info { margin: 5px 0; color: #94a3b8; font-size: 16px; }
+        .info b { color: var(--text); }
+
+        .controles { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+
+        select, textarea {
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #334155;
+            color: white;
+            font-size: 16px;
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+            text-transform: uppercase;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover { opacity: 0.8; }
+        .btn-aceitar { background: var(--green); color: white; }
+        .btn-recusar { background: var(--red); color: white; }
+        .btn-concluir { background: var(--accent); color: white; width: 100%; }
+        .btn-cancelar { background: #64748b; color: white; }
+
+        .recusa-box {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #334155;
+        }
+
+        .maqueiro-badge {
+            background: rgba(59, 130, 246, 0.2);
+            color: var(--accent);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🚨 Central de Chamados</h1>
+        <p>Acompanhe e assuma as solicitações de transporte</p>
+    </div>
+
+    <div id="lista-maqueiro">
+        </div>
+</div>
+
+<script>
+    const maqueirosSetor = ["Anderson", "Matheus", "Luiz", "David", "Aparecido"];
+    let pausarAtualizacao = false;
+
+    async function acaoStatus(id, status) {
+        let maqueiro = document.getElementById(`sel-${id}`)?.value;
+        let obs = document.getElementById(`obs-${id}`)?.value;
+
+        if (status === 'ANDAMENTO' && !maqueiro) {
+            alert("Por favor, selecione quem é o maqueiro!");
+            return;
+        }
+
+        await fetch('/api/atualizar-status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ id, novoStatus: status, maqueiro_nome: maqueiro, observacao: obs })
+        });
+        
+        pausarAtualizacao = false;
+        carregar();
+    }
+
+    function mostrarRecusa(id) {
+        pausarAtualizacao = true;
+        document.getElementById(`box-recusa-${id}`).style.display = 'flex';
+        document.getElementById(`obs-${id}`).focus();
+    }
+
+    function fecharRecusa() {
+        pausarAtualizacao = false;
+        carregar();
+    }
+
+    async function carregar() {
+        if (pausarAtualizacao) return;
+
+        try {
+            const res = await fetch('/api/chamados');
+            const dados = await res.json();
+            const container = document.getElementById('lista-maqueiro');
+            
+            // Filtramos para não mostrar concluídos nem recusados na tela principal
+            const ativos = dados.filter(i => i.status !== 'CONCLUÍDO' && i.status !== 'RECUSADO');
+
+            if(ativos.length === 0) {
+                container.innerHTML = "<p style='text-align:center; color:#94a3b8;'>Nenhum chamado pendente...</p>";
+                return;
+            }
+
+            container.innerHTML = ativos.map(item => `
+                <div class="card ${item.status === 'ANDAMENTO' ? 'andamento' : ''}">
+                    <h3>${item.paciente}</h3>
+                    <div class="info">📍 <b>Origem:</b> ${item.setor} (Leito ${item.leito})</div>
+                    <div class="info">🚩 <b>Destino:</b> ${item.destino_tipo}</div>
+                    <div class="info">🚑 <b>Meio:</b> ${item.meio_transporte} ${item.oxigenio ? ' + 🔋 O2' : ''}</div>
+                    
+                    ${item.status === 'PENDENTE' ? `
+                        <div class="controles">
+                            <label>Quem vai realizar?</label>
+                            <select id="sel-${item.id}">
+                                <option value="">Selecione seu nome...</option>
+                                ${maqueirosSetor.map(m => `<option value="${m}">${m}</option>`).join('')}
+                            </select>
+                            <div class="btn-group">
+                                <button class="btn btn-aceitar" onclick="acaoStatus(${item.id}, 'ANDAMENTO')">Aceitar</button>
+                                <button class="btn btn-recusar" onclick="mostrarRecusa(${item.id})">Recusar</button>
+                            </div>
+                            
+                            <div id="box-recusa-${item.id}" class="recusa-box">
+                                <textarea id="obs-${item.id}" rows="3" placeholder="Motivo da recusa..."></textarea>
+                                <div class="btn-group">
+                                    <button class="btn btn-recusar" onclick="acaoStatus(${item.id}, 'RECUSADO')">Confirmar Recusa</button>
+                                    <button class="btn btn-cancelar" onclick="fecharRecusa()">Voltar</button>
+                                </div>
+                            </div>
+                        </div>
+                    ` : `
+                        <div class="maqueiro-badge">🏃 Em rota com: ${item.maqueiro_nome}</div>
+                        <div class="controles">
+                            <button class="btn btn-concluir" onclick="acaoStatus(${item.id}, 'CONCLUÍDO')">Finalizar Transporte</button>
+                        </div>
+                    `}
+                </div>
+            `).join('');
+        } catch (e) {
+            console.error("Erro ao carregar dados:", e);
+        }
+    }
+
+    setInterval(carregar, 3000);
+    carregar();
+</script>
+
+</body>
+</html>
